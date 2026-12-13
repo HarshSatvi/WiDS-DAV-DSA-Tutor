@@ -1,70 +1,17 @@
-# Week 1 Report: <Your Name> (<github-username>)
-
-> Copy this file to `reports/week1.md` and fill it in. Short and honest beats long and polished.
-> Tables and numbers are great; "I'm not sure why" is a perfectly good answer if you explain what you tried.
-
 ## Setup
-- LLM provider and model:
-- Embedding model:
-- Levels completed per task (e.g. T0: 1-2-3, T1: 1-2, ...):
+- LLM provider and model: Groq — openai/gpt-oss-120b (and openai/gpt-oss-20b for comparison)
+- Embedding model: sentence-transformers/all-MiniLM-L6-v2 (not used yet; Task 3)
+- Levels completed per task (e.g. T0: 1-2-3, T1: 1-2, ...): T0: 1-2
 
 ## Task 0: First LLM call
-- Best hallucination caught (question / LLM answer / correct answer / why it went wrong):
-- What changing the system prompt did:
-- *(Level 3)* average latency, tokens per call, temperature experiment:
-
-## Task 1: Corpus and chunking
-| | fixed-size | heading-based |
-|---|---|---|
-| chunks | | |
-| min / median / max size | | |
-
-- A badly cut fixed-size chunk and why it would hurt search:
-- One design decision you made, and why:
-
-## Task 2: BM25
-- Worked example result (your scores for "negative weights"):
-- Queries where BM25 worked / failed, and why:
-- *(Level 3)* speed before/after, library comparison, best k1/b:
-
-## Task 3: Embeddings
-| query | BM25 good? | embeddings good? |
-|---|---|---|
-| | | |
-
-- When does each win, in your own words?
-- *(Level 3)* cache, model comparison:
-
-## Task 4: Benchmark and evaluation
-**All questions:**
-
-| retriever | recall@1 | recall@3 | recall@5 | recall@10 | mrr |
-|---|---|---|---|---|---|
-| bm25 | | | | | |
-| dense | | | | | |
-
-**My 10 questions:** (same table)
-
-**5 failures analyzed:**
-1.
-2.
-3.
-4.
-5.
-
-*(Level 3)* experiment tables (chunking, k1/b, models, hybrid), failure categories with counts, and your recommendation:
-
-## Task 5: RAG with citations
-- Summary line from `compare_baseline.py`:
-- RAG clearly better (question + why):
-- Plain LLM better or equal (question + why):
-- RAG failed (question + why):
-- *(Level 3)* refusal rate on unanswerable questions, citation faithfulness (x/10), prompt experiments:
-
-## Reflection
-- The most surprising thing this week:
-- What still feels fuzzy:
-- 3 questions for my mentor:
-  1.
-  2.
-  3.
+- Best hallucination caught:
+  - Question: "Can Dijkstra handle negative edge weights if there are no negative cycles?"
+  - LLM answer: Correctly said "no," but gave a counter-example graph
+    (s→a=2, a→b=−5, s→c=1, c→b=2) that does NOT actually make Dijkstra fail —
+    vertex b is extracted last and gets the correct distance −3.
+  - Correct answer: A real counter-example needs a negative edge into an already-settled
+    vertex, e.g. s→a=1, s→b=2, b→a=−2: Dijkstra settles a at 1, but the true distance is 0.
+  - Why it went wrong: the model pattern-matched "give a counter-example" and produced a
+    plausible-looking graph without ever executing Dijkstra on it to check. Confident, untested reasoning.
+- What changing the system prompt did: <fill in after the quick experiment below>
+- (Level 3) average latency, tokens per call, temperature experiment: skipped (Level 3)
