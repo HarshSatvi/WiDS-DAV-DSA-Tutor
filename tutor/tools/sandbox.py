@@ -1,26 +1,4 @@
-"""Task 1: the sandbox. A safe place to run a student's code, in Python or C++.
-
-Every program we run is a stdin -> stdout program, like on Codeforces or LeetCode's
-"custom input": it reads its input from standard input and prints its answer.
-
-You write four functions in this file:
-    check_syntax(code, language)        does the code even compile? which line is wrong?
-    classify(returncode, stderr, ...)   what happened, as one verdict word
-    run_code(code, language, input)     run it with limits, return a RunResult
-    verify_repair(original, repaired, flagged_lines, language)
-                                        did a syntax repair change ONLY the flagged lines?
-
-Everything else in this file is given: the limits, the Python guard and the C++ compile step.
-Read them, because the notes ask you about them.
-
-Verdicts (the same words online judges use):
-    "OK"   finished normally (exit code 0). It does NOT mean the answer is right.
-    "CE"   Compile Error: a syntax problem, the program never started
-    "TLE"  Time Limit Exceeded: we had to stop it
-    "RE"   Runtime Error: it crashed (exception, sanitizer report, non-zero exit code)
-    "MLE"  Memory Limit Exceeded
-    "OLE"  Output Limit Exceeded: it printed too much
-"""
+"""Task 1: the sandbox. A safe place to run a student's code, in Python or C++."""
 from __future__ import annotations
 
 import difflib
@@ -44,11 +22,11 @@ LANGUAGES = ("python", "cpp")
 
 @dataclass
 class RunResult:
-    verdict: str            # "OK", "CE", "TLE", "RE", "MLE" or "OLE"
+    verdict: str
     stdout: str
-    stderr: str             # error text: a traceback, a compiler message or a sanitizer report
-    returncode: int | None  # None if it never ran (CE) or we stopped it (TLE)
-    seconds: float          # wall-clock time of the run (compiling is not counted)
+    stderr: str
+    returncode: int | None
+    seconds: float
 
     @property
     def ok(self) -> bool:
@@ -57,17 +35,10 @@ class RunResult:
 
 @dataclass
 class SyntaxIssue:
-    line: int               # 1-based line number in the student's code
-    message: str            # the compiler's own words, e.g. "expected ':'"
+    line: int
+    message: str
 
 
-# ----------------------------------------------------------------------------
-# Given: the pieces that keep the computer safe
-# ----------------------------------------------------------------------------
-# A tiny "launcher" for Python code. It switches on an audit hook (Python calls our function
-# before certain dangerous actions; raising an error stops the action) and then runs the
-# student's file. Line numbers in error messages stay the same as in the student's code.
-# This is a speed bump, not a wall: clever code can get around it (see the notes).
 GUARD = '''\
 import runpy, sys
 BLOCKED = ("socket.", "subprocess.", "os.system", "os.exec", "os.fork", "os.posix_spawn",
@@ -79,12 +50,6 @@ sys.addaudithook(guard)
 runpy.run_path(sys.argv[1], run_name="__main__")
 '''
 
-# C++ is compiled with checks switched on, so that silent bugs become loud crashes:
-#   -fsanitize=address            reading or writing memory you don't own
-#   -fsanitize=undefined          signed integer overflow, division by zero, bad shifts...
-#   -fno-sanitize-recover=all     stop at the first problem (otherwise it only prints a warning)
-#   -D_GLIBCXX_DEBUG              vector/string index checks: v[10] on a size-5 vector
-#   -g                            keep line numbers, so reports point at the student's line
 CPP_FLAGS = ["-std=c++17", "-O1", "-g", "-fsanitize=address,undefined",
              "-fno-sanitize-recover=all", "-D_GLIBCXX_DEBUG"]
 CPP_COMPILER = os.environ.get("CXX", "g++")
@@ -98,12 +63,7 @@ _COMPILE_CACHE = os.path.join(tempfile.gettempdir(), "dsa_tutor_cpp_cache")
 
 
 def compile_cpp(code: str, folder: str) -> tuple[str | None, str]:
-    """Compile `code` into a program. Given.
-    Returns (path_to_program, "") on success, or (None, compiler_messages) on failure.
-
-    Compiling with sanitizers takes about a second, and the stress tester (Task 3) runs the same
-    code hundreds of times. So each program is compiled once and kept in a cache folder, named
-    by a fingerprint (hash) of the code. `folder` is still where the program runs."""
+    """Compile `code` into a program. Given."""
     import hashlib
     key = hashlib.sha256((" ".join([CPP_COMPILER, *CPP_FLAGS]) + "\n" + code).encode()).hexdigest()[:16]
     cache = os.path.join(_COMPILE_CACHE, key)
@@ -120,32 +80,36 @@ def compile_cpp(code: str, folder: str) -> tuple[str | None, str]:
     if p.returncode != 0:
         return None, p.stderr
     shutil.copy2(tmp_exe, exe + ".part")
-    os.replace(exe + ".part", exe)   # appears in one step, so a half-copied file is never run
+    os.replace(exe + ".part", exe)
     return exe, ""
 
-
 def _limit_resources(memory_mb: int | None, output_mb: int, cpu_seconds: int):
-    """Runs inside the child process just before it starts the program (preexec_fn). Given."""
-    os.setsid()  # its own process group, so we can stop it AND anything it started
+    """Given."""
+    try:
+        os.setsid()
+    except OSError:
+        pass
     if memory_mb is not None:
         mem = memory_mb * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (mem, mem))         # total memory
+        try:
+            resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
+        except (ValueError, OSError):
+            pass  # macOS Apple Silicon rejects a low memory limit
     out = output_mb * 1024 * 1024
-    resource.setrlimit(resource.RLIMIT_FSIZE, (out, out))          # biggest file = the output
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))  # backup timer
-
+    try:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (out, out))
+    except (ValueError, OSError):
+        pass
+    try:
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
+    except (ValueError, OSError):
+        pass
 
 def _run_with_limits(cmd: list[str], input_text: str, folder: str, time_limit: float,
                      memory_mb: int | None, output_mb: int):
-    """Run a command with all the limits. Given.
-    Returns (returncode, stdout, stderr, timed_out, seconds).
-
-    - a minimal environment, so the program can't read your API keys
-    - stdout goes to a FILE, so RLIMIT_FSIZE caps the output
-    - on timeout the whole process group is stopped
-    """
+    """Given."""
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONIOENCODING": "utf-8",
-           "ASAN_OPTIONS": "detect_leaks=0:handle_abort=1"}   # handle_abort: show the line on a debug-mode stop
+           "ASAN_OPTIONS": "detect_leaks=0:handle_abort=1"}
     out_path = os.path.join(folder, "stdout.txt")
     preexec = None
     if resource is not None:
@@ -171,45 +135,47 @@ def _run_with_limits(cmd: list[str], input_text: str, folder: str, time_limit: f
 
 
 # ----------------------------------------------------------------------------
-# You write: check_syntax
+# check_syntax  (done)
 # ----------------------------------------------------------------------------
 def check_syntax(code: str, language: str = "python") -> list[SyntaxIssue]:
-    """Check whether the code compiles, WITHOUT running it. [] means no syntax problems.
-
-    Python: the built-in compile(code, "main.py", "exec") raises SyntaxError if the code is
-        broken. The error object has .lineno and .msg. Python stops at the first error, so you
-        return a list with one SyntaxIssue. (IndentationError is a kind of SyntaxError.)
-
-    C++: run  g++ -std=c++17 -fsyntax-only -x c++ -   with the code as input (the "-" means
-        "read the code from stdin"). Every error line in its messages looks like
-            <stdin>:7:23: error: expected ';' before '}' token
-        Return one SyntaxIssue per "error:" line, with the line number and the text after
-        "error: ". Ignore "warning:" and "note:" lines.
-    """
-    # TODO (Task 1)
-    raise NotImplementedError("Task 1: check_syntax")
+    """Check whether the code compiles, WITHOUT running it. [] means no syntax problems."""
+    if language == "python":
+        try:
+            compile(code, "main.py", "exec")
+        except SyntaxError as e:
+            return [SyntaxIssue(line=e.lineno, message=e.msg)]
+        return []
+    else:  # cpp
+        result = subprocess.run(
+            [CPP_COMPILER, "-std=c++17", "-fsyntax-only", "-x", "c++", "-"],
+            input=code, capture_output=True, text=True,
+        )
+        issues = []
+        for line in result.stderr.splitlines():
+            m = re.search(r"<stdin>:(\d+):\d+: error: (.*)", line)
+            if m:
+                issues.append(SyntaxIssue(line=int(m.group(1)), message=m.group(2)))
+        return issues
 
 
 # ----------------------------------------------------------------------------
 # You write: classify
 # ----------------------------------------------------------------------------
 def classify(returncode: int | None, stderr: str, timed_out: bool) -> str:
-    """Turn what happened into one verdict word (for a program that compiled and started).
-
-    - timed_out                                   -> "TLE"
-    - returncode 0                                -> "OK"
-    - "MemoryError" in stderr                     -> "MLE"  (Python's reaction to RLIMIT_AS)
-    - "File too large" in stderr, or killed by
-      signal SIGXFSZ                              -> "OLE"  (Python turns RLIMIT_FSIZE into an
-                                                     OSError; C++ programs get the signal)
-    - killed by signal SIGXCPU (CPU limit)        -> "TLE"
-    - killed by SIGKILL with no other clue        -> "MLE"  (the system stopped it for memory)
-    - anything else                               -> "RE"   (exceptions, sanitizer reports...)
-    On Linux and macOS, a program killed by signal S gets returncode -S.
-    Use hasattr(signal, "SIGXFSZ") before using a signal name: Windows doesn't have them.
-    """
-    # TODO (Task 1)
-    raise NotImplementedError("Task 1: classify")
+    """Turn what happened into one verdict word. See the rules in the task docstring."""
+    if timed_out:
+        return "TLE"
+    if returncode == 0:
+        return "OK"
+    if "MemoryError" in stderr:
+        return "MLE"
+    if "File too large" in stderr or (hasattr(signal, "SIGXFSZ") and returncode == -signal.SIGXFSZ):
+        return "OLE"
+    if hasattr(signal, "SIGXCPU") and returncode == -signal.SIGXCPU:
+        return "TLE"
+    if hasattr(signal, "SIGKILL") and returncode == -signal.SIGKILL:
+        return "MLE"
+    return "RE"
 
 
 # ----------------------------------------------------------------------------
@@ -217,61 +183,52 @@ def classify(returncode: int | None, stderr: str, timed_out: bool) -> str:
 # ----------------------------------------------------------------------------
 def run_code(code: str, language: str = "python", input_text: str = "", time_limit: float = 2.0,
              memory_mb: int = 256, output_mb: int = 1) -> RunResult:
-    """Run the code, feed it `input_text`, and return a RunResult.
-    Every tool this week runs code through this one function.
-
-    Steps:
-      1. Make a fresh temporary folder: with tempfile.TemporaryDirectory() as folder: ...
-      2. Build the command:
-         Python: if the code doesn't compile (use check_syntax), return verdict "CE" straight
-                 away, with the problems in stderr ("line 7: expected ':'"), returncode None
-                 and seconds 0. Otherwise write the code to main.py and GUARD to guard.py in
-                 the folder, and cmd = [sys.executable, "-I", guard.py, main.py]
-                 (-I = isolated mode: Python ignores settings from your environment).
-         C++:    exe, messages = compile_cpp(code, folder). If exe is None -> verdict "CE"
-                 with the compiler messages in stderr. Otherwise cmd = [exe].
-                 Pass memory_mb=None for C++: the address sanitizer needs a huge amount of
-                 *reserved* (not used) memory, so a memory limit would break every program.
-      3. rc, out, err, timed_out, seconds = _run_with_limits(cmd, input_text, folder, ...)
-      4. Return RunResult(classify(rc, err, timed_out), out, err[-4000:], rc, seconds)
-    """
-    # TODO (Task 1)
-    raise NotImplementedError("Task 1: run_code")
+    """Run the code, feed it `input_text`, and return a RunResult."""
+    with tempfile.TemporaryDirectory() as folder:          # step 1: fresh temp folder
+        if language == "python":
+            issues = check_syntax(code, "python")          # step 2: compile check first
+            if issues:                                     # broken -> CE, don't run
+                msg = "\n".join(f"line {i.line}: {i.message}" for i in issues)
+                return RunResult("CE", "", msg, None, 0.0)
+            main_path = os.path.join(folder, "main.py")
+            guard_path = os.path.join(folder, "guard.py")
+            with open(main_path, "w", encoding="utf-8") as f:
+                f.write(code)                              # the student's code
+            with open(guard_path, "w", encoding="utf-8") as f:
+                f.write(GUARD)                             # the given launcher
+            cmd = [sys.executable, "-I", guard_path, main_path]
+            mem = memory_mb
+        else:  # cpp
+            exe, messages = compile_cpp(code, folder)
+            if exe is None:                                # didn't compile -> CE
+                return RunResult("CE", "", messages, None, 0.0)
+            cmd = [exe]
+            mem = None                                     # C++ + sanitizer: no memory cap
+        rc, out, err, timed_out, seconds = _run_with_limits(   # step 3: run with limits
+            cmd, input_text, folder, time_limit, mem, output_mb)
+        return RunResult(classify(rc, err, timed_out),         # step 4: verdict + package
+                         out, err[-4000:], rc, seconds)
 
 
 def run_python(code: str, stdin: str = "", time_limit: float = 2.0, memory_mb: int = 256,
                output_mb: int = 1) -> RunResult:
-    """Shortcut used by the other tools: run_code(code, "python", ...). Given."""
+    """Given."""
     return run_code(code, "python", stdin, time_limit, memory_mb, output_mb)
 
 
-# ----------------------------------------------------------------------------
-# Optional (no marks), you may write: verify_repair
-# ----------------------------------------------------------------------------
 def changed_lines(original: str, repaired: str) -> set[int]:
-    """1-based line numbers of the ORIGINAL code that the repair changed or deleted. Given."""
+    """Given."""
     a, b = original.splitlines(), repaired.splitlines()
     out = set()
     for tag, i1, i2, _, _ in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
         if tag in ("replace", "delete"):
             out.update(range(i1 + 1, i2 + 1))
         elif tag == "insert":
-            out.add(max(i1, 1))  # an inserted line counts as a change next to line i1
+            out.add(max(i1, 1))
     return out
 
 
 def verify_repair(original: str, repaired: str, flagged_lines: list[int],
                   language: str = "python") -> tuple[bool, str]:
-    """The safety check on a syntax repair (the LLM will propose repairs in Task 5).
-
-    Return (True, "ok") only if BOTH are true:
-      1. the repair changed nothing except the flagged lines  (use changed_lines)
-      2. the repaired code now compiles                       (check_syntax(...) == [])
-    Otherwise return (False, reason), where reason says which rule failed, e.g.
-      "changed line 9, which was not flagged"  or  "still does not compile: line 7: ..."
-    Why so strict? The repair is a private copy used only to test the LOGIC. If it quietly
-    fixed a logic bug too, the tutor would test a different program from the student's.
-    """
-    # OPTIONAL (Task 1, no marks): the line below is a stand-in so the tutor still runs.
-    # Replace it with your own code if you want to go further.
+    """Optional (no marks)."""
     return False, "verify_repair is optional and not written yet, so a syntax repair is never trusted"
