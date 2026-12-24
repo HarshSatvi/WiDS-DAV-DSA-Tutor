@@ -23,10 +23,10 @@ A few honest lines per question is enough.
 4. One thing I understand now:why you build the test set before the tutor, and the difference between a logic bug, a crash, a wrong approach, and a correct program that only looks suspicious.
 
 ## Task 3: The stress tester
-1. What I tried first:
-2. What went wrong or confused me:
-3. What I did about it (docs, a friend, AI):
-4. One thing I understand now:
+1. What I tried first:wrote stress_test (random inputs, growing slowly from size 1) and shrink (greedy — keep the first smaller version that still fails).
+2. What went wrong or confused me:understanding why inputs must start small and grow slowly, and that shrink must restart from the top after each successful cut and only trust still_fails.
+3. What I did about it (docs, a friend, AI):followed the docstring steps, then ran it on mentors-04 and my own bug to see it work
+4. One thing I understand now:that comparing against a slow brute force on many tiny random inputs finds hidden failing tests automatically — and it even found a different, smaller input for my own bug than I found by hand.
 
 ## Task 4: The speed checker
 1. What I tried first:
