@@ -204,8 +204,18 @@ def big_values_test(code: str, language: str, brute: str, gen, n_tests: int = 12
                                cex.found_by = "big values", and return it
       return None
     """
-    # OPTIONAL (Task 3, no marks): the line below is a stand-in so the tutor still runs.
-    # Replace it with your own code if you want to go further.
+    if not hasattr(gen, "generate_big"):
+        return None
+    rng = random.Random(seed)
+    for t in range(n_tests):
+        n = 1 + t % max_n
+        case = gen.generate_big(rng, n)
+        cex = check_case(code, language, brute, gen, case, time_limit)
+        if cex is not None:
+            cex.tests_run = t + 1
+            cex.found_by = "big values"
+            return cex
+  
     return None
 
 
