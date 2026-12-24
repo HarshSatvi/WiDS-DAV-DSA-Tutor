@@ -35,10 +35,10 @@ A few honest lines per question is enough.
 4. One thing I understand now:that doubling the input and watching the time ratio reveals the complexity (×2 = O(n), ×4 = O(n²)), and that exponential code is caught by it simply failing to finish.
 
 ## Task 5: The tutor's brain
-1. What I tried first:
-2. What went wrong or confused me:
-3. What I did about it (docs, a friend, AI):
-4. One thing I understand now:
+1. What I tried first:parse_action (extract and validate the JSON from the model), run_agent (the ReAct loop with one retry, the evidence rule, and a fallback plan), and compose_reply (logic first, then syntax fixes, then notes).
+2. What went wrong or confused me:the evidence rule (the model can't say "found_bug" unless a tool actually showed a failure) and keeping the reply order right.
+3. What I did about it (docs, a friend, AI):followed the docstrings; at one point I pasted a function into the wrong spot and had to move it.
+4. One thing I understand now:the model only picks tools and writes one question — the facts come from the tools, which keeps a small model honest.
 
 ## Task 6: Measuring the tutor
 1. What I tried first:
