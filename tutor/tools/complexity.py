@@ -162,8 +162,19 @@ def measure(code: str, language: str, gen, sizes: list[int], time_limit: float =
       4. Otherwise add (n, fastest) to points.
     Return (points, None) if every size finished.
     """
-    # TODO (Task 4)
-    raise NotImplementedError("Task 4: measure")
+    rng = random.Random(seed)
+    points = []
+    for n in sizes:
+        text = gen.format_input(gen.generate(rng, n))
+        best = None
+        for _ in range(repeats):
+            verdict, seconds = timed_run(code, language, text, time_limit)
+            if verdict != "OK":
+                return points, n
+            if best is None or seconds < best:
+                best = seconds
+        points.append((n, best))
+    return points, None
 
 
 # ----------------------------------------------------------------------------
@@ -180,10 +191,12 @@ def loglog_slope(points: list[tuple[int, float]]) -> float | None:
        About 1 means O(n), 2 means O(n^2), 3 means O(n^3).
     Return a plain float (float(...)), not a numpy number.
     """
-    # TODO (Task 4)
-    raise NotImplementedError("Task 4: loglog_slope")
-
-
+    pts = [(n, t) for (n, t) in points if t >= MIN_SECONDS]
+    if len(pts) < 2:
+        return None
+    ns = [n for (n, t) in pts]
+    ts = [t for (n, t) in pts]
+    return float(np.polyfit(np.log(ns), np.log(ts), 1)[0])
 # ----------------------------------------------------------------------------
 # Optional (no marks), you may write: predict_seconds
 # ----------------------------------------------------------------------------
@@ -228,8 +241,35 @@ def check_speed(code: str, language: str, problem, claim: str | None = None,
     Why the margins of 2? Laptops differ from judges and timings are noisy. Only say
     "too slow" or "fast enough" when the answer is clear even with that noise.
     """
-    # TODO (Task 4)
-    raise NotImplementedError("Task 4: check_speed")
+    if sizes is None:
+        sizes = size_plan(problem.max_n)
+    points, stopped_at = measure(code, language, problem.gen, sizes,
+                                 time_limit=2 * problem.time_limit)
+    slope = loglog_slope(points)
+    growth = growth_from_slope(slope)
+    needed = problem.growth if problem.growth else needed_growth(problem.max_n)
+    predicted = predict_seconds(points, slope, problem.max_n)
+    limit = problem.time_limit
+    claim_norm = normalize_claim(claim) if claim else None
+    if stopped_at is not None:
+        verdict = "too slow"
+    elif predicted is not None and predicted > 2 * limit:
+        verdict = "too slow"
+    elif predicted is not None and predicted <= limit / 2:
+        verdict = "fast enough"
+    else:
+        verdict = "not sure"
+    return {
+        "points": points,
+        "stopped_at": stopped_at,
+        "slope": slope,
+        "growth": growth,
+        "needed": needed,
+        "predicted": predicted,
+        "limit": limit,
+        "claim": claim_norm,
+        "verdict": verdict,
+    }
 
 
 def describe_speed(result: dict, max_n: int, claim_text: str | None = None) -> str:

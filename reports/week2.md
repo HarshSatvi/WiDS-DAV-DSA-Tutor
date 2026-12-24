@@ -29,10 +29,10 @@ A few honest lines per question is enough.
 4. One thing I understand now:that comparing against a slow brute force on many tiny random inputs finds hidden failing tests automatically — and it even found a different, smaller input for my own bug than I found by hand.
 
 ## Task 4: The speed checker
-1. What I tried first:
-2. What went wrong or confused me:
-3. What I did about it (docs, a friend, AI):
-4. One thing I understand now:
+1. What I tried first:wrote measure (time each size 3×, keep the fastest), loglog_slope (fit a line through log-log points to get the growth), and check_speed (predict the time at the biggest input and apply the margin-of-2 verdict).
+2. What went wrong or confused me:why you keep the fastest run (not the average), and why short runs under 0.1s must be skipped before fitting the slope.
+3. What I did about it (docs, a friend, AI):followed the docstrings, then ran it on mentors-11 and mentors-13 to see the growth detected.
+4. One thing I understand now:that doubling the input and watching the time ratio reveals the complexity (×2 = O(n), ×4 = O(n²)), and that exponential code is caught by it simply failing to finish.
 
 ## Task 5: The tutor's brain
 1. What I tried first:
