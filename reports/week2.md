@@ -41,7 +41,7 @@ A few honest lines per question is enough.
 4. One thing I understand now:the model only picks tools and writes one question — the facts come from the tools, which keeps a small model honest.
 
 ## Task 6: Measuring the tutor
-1. What I tried first:
-2. What went wrong or confused me:
-3. What I did about it (docs, a friend, AI):
-4. One thing I understand now:
+1. What I tried first:I wrote verify_failing_input (re-runs the code to check the input really breaks it), score_entry (sorts each entry into found / missed / false alarm / quiet), and summarize (the totals as "k of n").
+2. What went wrong or confused me:Getting the four boxes right — especially that a bug only counts as "found" when the failing input is actually run and really fails, not just because the tutor said so.
+3. What I did about it (docs, a friend, AI):I followed the docstrings and then ran the tools-mode evaluation over the whole bug set to produce the table.
+4. One thing I understand now:Detection and false-alarm rate have to be read together — my tutor got 75% detection with 0 false alarms. It missed the overflow bug (mentors-02), which needs big values, and the syntax entries, which need a model to repair first — so those are real weaknesses I can see in my own numbers.
