@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Callable
 
 # How many chunks go to the second look. You choose this number in Step 4 of the task.
-HOW_MANY = 30
+HOW_MANY = 10
 
 JUDGE_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
@@ -29,9 +29,16 @@ def merge_lists(lists: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
 
     This is reciprocal_rank_fusion from Week 1, Task 3. If you wrote it there, copy it.
     """
-    # TODO (Week 3 Task 1)
-    raise NotImplementedError("Week 3 Task 1: merge_lists")
-
+    points = {}
+    first_seen = {}
+    order = 0
+    for lst in lists:
+        for position, cid in enumerate(lst, start=1):
+            points[cid] = points.get(cid, 0.0) + 1.0 / (k + position)
+            if cid not in first_seen:
+                first_seen[cid] = order
+                order += 1
+    return sorted(points.items(), key=lambda item: (-item[1], first_seen[item[0]]))
 
 # ----------------------------------------------------------------------------
 # You write: second_look
@@ -45,9 +52,12 @@ def second_look(question: str, chunks: list, judge: Callable[[str, list[str]], l
     If two chunks get the same number, keep them in the order they came in.
     If chunks is empty, return [] without calling the judge.
     """
-    # TODO (Week 3 Task 1)
-    raise NotImplementedError("Week 3 Task 1: second_look")
-
+    if not chunks:
+        return []
+    texts = [chunk.index_text() for chunk in chunks]
+    scores = judge(question, texts)
+    ranked = sorted(zip(chunks, scores), key=lambda pair: pair[1], reverse=True)
+    return [chunk for chunk, score in ranked[:keep]]
 
 # ----------------------------------------------------------------------------
 # You write: better_search
@@ -65,9 +75,21 @@ def better_search(question: str, by_words, by_meaning, judge, how_many: int = HO
        (Keep a dictionary from id to chunk while you do step 1.)
     4. Return second_look(question, those chunks, judge, keep).
     """
-    # TODO (Week 3 Task 1)
-    raise NotImplementedError("Week 3 Task 1: better_search")
-
+    words = by_words.search(question, how_many)
+    meaning = by_meaning.search(question, how_many)
+    id_to_chunk = {}
+    ids_words = []
+    for chunk, score in words:
+        id_to_chunk[chunk.id] = chunk
+        ids_words.append(chunk.id)
+    ids_meaning = []
+    for chunk, score in meaning:
+        id_to_chunk[chunk.id] = chunk
+        ids_meaning.append(chunk.id)
+    merged = merge_lists([ids_words, ids_meaning])
+    top_ids = [cid for cid, points in merged[:how_many]]
+    chunks = [id_to_chunk[cid] for cid in top_ids]
+    return second_look(question, chunks, judge, keep)
 
 # ----------------------------------------------------------------------------
 # Given: the judge
