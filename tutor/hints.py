@@ -40,9 +40,11 @@ def next_step(last_step: int, wants_answer: bool = False) -> int:
     Step 4 (the answer) comes only if last_step is 3 AND wants_answer is True.
     A student who has had step 4 stays at 4.
     """
-    # TODO (Week 3 Task 3)
-    raise NotImplementedError("Week 3 Task 3: next_step")
-
+    if last_step >= 4:
+        return 4
+    if last_step == 3:
+        return 4 if wants_answer else 3
+    return last_step + 1
 
 # ----------------------------------------------------------------------------
 # You write: says_too_much
@@ -60,9 +62,26 @@ def says_too_much(hint: str, step: int, student_code: str = "", correct_code: st
 
     In Step 4 of the task you add one rule of your own.
     """
-    # TODO (Week 3 Task 3)
-    raise NotImplementedError("Week 3 Task 3: says_too_much")
-
+    if step == 4:
+        return False
+    if not hint.strip():
+        return True
+    student_lines = {line.strip() for line in student_code.splitlines()}
+    for line in correct_code.splitlines():
+        s = line.strip()
+        if len(s) >= 8 and s not in student_lines and s in hint:
+            return True
+    if step in (1, 2):
+        if any(sign in hint for sign in CODE_SIGNS):
+            return True
+        low = hint.lower()
+        if any(word in low for word in FIX_WORDS):
+            return True
+        if any(w in low for w in ("long long", "bisect", "len(", "stack and")):
+            return True        
+    if step == 1 and "?" not in hint:
+        return True
+    return False
 
 # ----------------------------------------------------------------------------
 # Given: the prompts and the ready-made hints. You may change the prompts.
@@ -151,5 +170,15 @@ def give_hint(step: int, facts: Facts, chat: Callable[[list[dict]], str] | None)
     Return (plain_hint(step, facts), "ready-made") if both tries are stopped, if chat is None,
     or if calling chat raises an exception.
     """
-    # TODO (Week 3 Task 3)
-    raise NotImplementedError("Week 3 Task 3: give_hint")
+    if chat is not None:
+        try:
+            messages = [{"role": "user", "content": build_prompt(step, facts)}]
+            for _ in range(2):
+                hint = chat(messages)
+                if not says_too_much(hint, step, facts.student_code, facts.correct_code):
+                    return hint, "model"
+                messages.append({"role": "assistant", "content": hint})
+                messages.append({"role": "user", "content": TRY_AGAIN})
+        except Exception:
+            pass
+    return plain_hint(step, facts), "ready-made"

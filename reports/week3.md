@@ -45,19 +45,19 @@ The second look is the slow part — about 0.10s for 10 chunks, so roughly 0.01s
 
 Which two versions of your sorter did you compare, and what happened to the numbers? Which one did you keep, and why? (2 marks)
 
-<!-- Write your answer here -->
+I compared two orderings of my rules. In version 1, too_slow came before recursion_or_pointers; in version 2, I moved recursion_or_pointers earlier to try to catch doubts like "my recursion is slow." Both versions scored the same on the mentors' doubts (14 of 30) and 5 of 5 on my own, so the reorder didn't actually improve anything. I kept the original (simpler) order, since there was no reason to complicate it. The real lesson is that words like "stack," "recursion," and "slow" are ambiguous, so no single rule order gets everything right.
 
 ### Question 2
 
 When the model's reply can't be read, we go straight to the rules. We could have kept asking the model until it gave a valid name. What do we gain by not doing that, and what do we lose? (1 mark)
 
-<!-- Write your answer here -->
+When the model's reply can't be read, falling straight back to the rules means we always get a fast, predictable answer and never get stuck re-asking the model. What we lose is that the model might have given a valid answer on a second try, and the rules are simpler, so they often just guess the common default (fails_hidden_test).
 
 ### Question 3
 
 Suppose the model gets a few more doubts right than your rules do. Why might you still choose the rules? Which of your 5 doubts shows where the rules would let you down? (1 mark)
 
-<!-- Write your answer here -->
+I might still prefer the rules even if the model were a bit more accurate, because the rules are instant, free, need no model or internet, and always give the same answer. The doubt that shows where the rules fall down is my tricky one, [name it — e.g. HarshSatvi-04], which describes the problem in everyday words with no obvious keyword, so the rules would lean on the default while a model could read the meaning.
 
 ## Task 3: Hints, not answers
 
