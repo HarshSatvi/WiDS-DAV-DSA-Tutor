@@ -17,12 +17,15 @@ KINDS = ["fails_hidden_test", "approach", "too_slow", "crash", "recursion_or_poi
 
 # ----------------------------------------------------------------------------
 # You write: RULES
-# Each rule is (kind, [words or phrases]). The first rule that matches wins, so the order
-# matters. Two are filled in to show the format. Add the others, and more words if you like.
 # ----------------------------------------------------------------------------
 RULES = [
-    ("crash", ["indexerror", "segmentation fault"]),
-    ("too_slow", ["time limit", "tle"]),
+    ("wants_hints", ["hint", "nudge", "not the answer", "don't tell me", "dont tell me"]),
+    ("crash", ["crash", "indexerror", "index error", "segmentation fault", "segfault", "runtime error", "out of range", "null"]),
+    ("too_slow", ["time limit", "tle", "too slow", "times out", "never finishes", "never prints", "takes forever", "hangs"]),
+    ("recursion_or_pointers", ["recursion", "recursive", "pointer", "two pointer", "stack", "queue", "base case"]),
+    ("why_it_works", ["why it works", "why does it work", "don't see why", "is it really correct", "accepted but"]),
+    ("approach", ["approach", "idea", "right way", "valid idea", "is that even", "method"]),
+    ("fails_hidden_test", ["hidden test", "wrong answer", "fails a test", "passes the samples", "edge case"]),
 ]
 
 
@@ -36,8 +39,12 @@ def sort_by_rules(doubt: str) -> str:
     match whole words only: "tle" must not match "little". re.escape(word) with \\b on both
     sides does this. If no rule matches, return "fails_hidden_test".
     """
-    # TODO (Week 3 Task 2)
-    raise NotImplementedError("Week 3 Task 2: sort_by_rules")
+    text = doubt.lower()
+    for kind, words in RULES:
+        for word in words:
+            if re.search(r"\b" + re.escape(word.lower()) + r"\b", text):
+                return kind
+    return "fails_hidden_test"
 
 
 # ----------------------------------------------------------------------------
@@ -50,8 +57,11 @@ def read_kind(reply: str) -> str | None:
     If the reply has no valid name, or two different ones, return None.
     The same name written twice is fine.
     """
-    # TODO (Week 3 Task 2)
-    raise NotImplementedError("Week 3 Task 2: read_kind")
+    text = reply.lower()
+    found = [kind for kind in KINDS if re.search(r"\b" + re.escape(kind) + r"\b", text)]
+    if len(found) == 1:
+        return found[0]
+    return None
 
 
 # ----------------------------------------------------------------------------
@@ -94,8 +104,15 @@ def sort_doubt(doubt: str, chat: Callable[[list[dict]], str] | None) -> tuple[st
       - calling chat raises an exception,
       - or read_kind returns None.
     """
-    # TODO (Week 3 Task 2)
-    raise NotImplementedError("Week 3 Task 2: sort_doubt")
+    if chat is not None:
+        try:
+            reply = chat([{"role": "user", "content": PROMPT.format(doubt=doubt)}])
+            kind = read_kind(reply)
+            if kind is not None:
+                return kind, "model"
+        except Exception:
+            pass
+    return sort_by_rules(doubt), "rules"
 
 
 # ----------------------------------------------------------------------------

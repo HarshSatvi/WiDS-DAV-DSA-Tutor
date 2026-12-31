@@ -1,0 +1,5 @@
+{"id": "HarshSatvi-01", "doubt": "runs fine on the examples but gives wrong answer when I submit, what edge case am I missing", "kind": "fails_hidden_test"}
+{"id": "HarshSatvi-02", "doubt": "it throws an index error on the very first test case", "kind": "crash"}
+{"id": "HarshSatvi-03", "doubt": "I grab the biggest coin each time, is that even the right way to think about it", "kind": "approach"}
+{"id": "HarshSatvi-04", "doubt": "works on small inputs but on the big one it just sits there and never prints", "kind": "too_slow"}
+{"id": "HarshSatvi-05", "doubt": "please dont give the full solution, just nudge me in the right direction", "kind": "wants_hints"}
